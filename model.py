@@ -38,8 +38,10 @@ def _half_sweep(angles, proposal, uniform, beta, max_rotation, color):
             new = old + max_rotation * (2 * proposal[row, col] - 1)
             # Każde z czterech wiązań ma energię -cos(różnica kątów).
             neighbors = (
-                angles[above, col], angles[below, col],
-                angles[row, left], angles[row, right],
+                angles[above, col],
+                angles[below, col],
+                angles[row, left],
+                angles[row, right],
             )
             delta = 0.0
             for angle in neighbors:
@@ -78,11 +80,15 @@ def check_size(size):
 
 def check_threads(count):
     if not 1 <= count <= config.NUMBA_NUM_THREADS:
-        raise ValueError(f"Liczba wątków musi należeć do przedziału [1, {config.NUMBA_NUM_THREADS}].")
+        raise ValueError(
+            f"Liczba wątków musi należeć do przedziału [1, {config.NUMBA_NUM_THREADS}]."
+        )
 
 
 class Simulation:
-    def __init__(self, size, temperature, max_rotation, rng, *, parallel, ordered=False):
+    def __init__(
+        self, size, temperature, max_rotation, rng, *, parallel, ordered=False
+    ):
         check_size(size)
         if not np.isfinite(temperature) or temperature <= 0:
             raise ValueError("Temperatura musi być dodatnia i skończona.")
@@ -106,7 +112,12 @@ class Simulation:
         # Każdy kolor czyta inną połowę liczb losowych z tych samych buforów.
         for color in (0, 1):
             self.half_sweep(
-                self.angles, self.proposal, self.uniform, self.beta, self.max_rotation, color
+                self.angles,
+                self.proposal,
+                self.uniform,
+                self.beta,
+                self.max_rotation,
+                color,
             )
 
 
@@ -127,18 +138,33 @@ def summarize(chain_means):
 
 
 def measure(
-    size, temperature, *, burn_in, samples, stride, chains, seed, max_rotation,
-    parallel, ordered,
+    size,
+    temperature,
+    *,
+    burn_in,
+    samples,
+    stride,
+    chains,
+    seed,
+    max_rotation,
+    parallel,
+    ordered,
 ):
     if burn_in < 0 or samples < 1 or stride < 1 or chains < 2:
         raise ValueError("Wymagane: burn-in ≥ 0, samples ≥ 1, stride ≥ 1, chains ≥ 2.")
 
     magnetization_means = []
     energy_means = []
-    for chain_index, chain_seed in enumerate(np.random.SeedSequence(seed).spawn(chains)):
+    for chain_index, chain_seed in enumerate(
+        np.random.SeedSequence(seed).spawn(chains)
+    ):
         simulation = Simulation(
-            size, temperature, max_rotation, np.random.default_rng(chain_seed),
-            parallel=parallel, ordered=ordered,
+            size,
+            temperature,
+            max_rotation,
+            np.random.default_rng(chain_seed),
+            parallel=parallel,
+            ordered=ordered,
         )
         if chain_index == 0:
             initial_angles = simulation.angles.copy()
@@ -156,7 +182,11 @@ def measure(
         energy_means.append(energy_sum / samples)
         if chain_index == 0:
             final_angles = simulation.angles.copy()
-    return summarize(magnetization_means), summarize(energy_means), (initial_angles, final_angles)
+    return (
+        summarize(magnetization_means),
+        summarize(energy_means),
+        (initial_angles, final_angles),
+    )
 
 
 def plot_spin_configurations(snapshots, output_path):
@@ -173,15 +203,24 @@ def plot_spin_configurations(snapshots, output_path):
             positions = np.arange(0, size, step)
             displayed_angles = angles[::step, ::step]
             axis.quiver(
-                positions, positions, np.cos(displayed_angles), np.sin(displayed_angles),
-                angles="xy", scale_units="xy", scale=1 / (0.8 * step),
-                pivot="middle", color="#15536c",
+                positions,
+                positions,
+                np.cos(displayed_angles),
+                np.sin(displayed_angles),
+                angles="xy",
+                scale_units="xy",
+                scale=1 / (0.8 * step),
+                pivot="middle",
+                color="#15536c",
             )
             magnetization, _ = observables(angles)
             axis.set(
                 title=f"{stage}, T = {temperature:g}, |m| = {magnetization:.3f}",
-                aspect="equal", xlim=(-step, size), ylim=(-step, size),
-                xticks=[], yticks=[],
+                aspect="equal",
+                xlim=(-step, size),
+                ylim=(-step, size),
+                xticks=[],
+                yticks=[],
             )
 
     figure.suptitle(
@@ -201,32 +240,67 @@ def main():
         raise ValueError("Wymagane: STRIDE ≥ 1 oraz 0 ≤ BURN_IN < TOTAL_SWEEPS.")
     samples, remainder = divmod(TOTAL_SWEEPS - BURN_IN, STRIDE)
     if remainder:
-        raise ValueError("Liczba przebiegów po rozgrzewce musi być podzielna przez STRIDE.")
+        raise ValueError(
+            "Liczba przebiegów po rozgrzewce musi być podzielna przez STRIDE."
+        )
     set_num_threads(THREADS)
 
     rows = []
     snapshots = []
     for temperature in TEMPERATURES:
         magnetization, energy, configurations = measure(
-            SIZE, temperature, burn_in=BURN_IN, samples=samples, stride=STRIDE,
-            chains=CHAINS, seed=SEED, max_rotation=MAX_ROTATION,
-            parallel=THREADS > 1, ordered=ORDERED_START,
+            SIZE,
+            temperature,
+            burn_in=BURN_IN,
+            samples=samples,
+            stride=STRIDE,
+            chains=CHAINS,
+            seed=SEED,
+            max_rotation=MAX_ROTATION,
+            parallel=THREADS > 1,
+            ordered=ORDERED_START,
         )
         snapshots.append((temperature, configurations))
-        rows.append([
-            SIZE, temperature, THREADS, "ordered" if ORDERED_START else "random",
-            SEED, MAX_ROTATION, BURN_IN, samples, STRIDE, CHAINS,
-            magnetization.mean, magnetization.stderr, energy.mean, energy.stderr,
-        ])
+        rows.append(
+            [
+                SIZE,
+                temperature,
+                THREADS,
+                "ordered" if ORDERED_START else "random",
+                SEED,
+                MAX_ROTATION,
+                BURN_IN,
+                samples,
+                STRIDE,
+                CHAINS,
+                magnetization.mean,
+                magnetization.stderr,
+                energy.mean,
+                energy.stderr,
+            ]
+        )
 
     OUTPUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT_CSV.open("w", newline="", encoding="utf-8") as output:
         writer = csv.writer(output)
-        writer.writerow([
-            "size", "temperature", "threads", "initial_state", "seed", "max_rotation",
-            "burn_in", "samples_per_chain", "stride", "chains", "magnetization",
-            "magnetization_stderr", "energy_per_spin", "energy_stderr",
-        ])
+        writer.writerow(
+            [
+                "size",
+                "temperature",
+                "threads",
+                "initial_state",
+                "seed",
+                "max_rotation",
+                "burn_in",
+                "samples_per_chain",
+                "stride",
+                "chains",
+                "magnetization",
+                "magnetization_stderr",
+                "energy_per_spin",
+                "energy_stderr",
+            ]
+        )
         writer.writerows(rows)
     print(f"Zapisano {OUTPUT_CSV}")
     plot_spin_configurations(snapshots, OUTPUT_PLOT)
