@@ -10,7 +10,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from numba import config, set_num_threads
 
-from model import RESULTS_DIR, Simulation, check_size, check_threads
+from model import RESULTS_DIR, Simulation
 
 SIZE = 256
 TEMPERATURE = 1.0
@@ -74,14 +74,9 @@ def plot_scaling(results):
     figure.suptitle(f"Model XY na CPU · {SIZE} × {SIZE} · T = {TEMPERATURE:g}")
     figure.savefig(OUTPUT_PLOT, dpi=160)
 
-
+    
 def main():
-    check_size(SIZE)
-    if not THREAD_COUNTS or SWEEPS < 1 or REPEATS < 1:
-        raise ValueError("Podaj liczby wątków oraz dodatnie SWEEPS i REPEATS.")
     thread_counts = sorted(set(THREAD_COUNTS))
-    for threads in thread_counts:
-        check_threads(threads)
 
     serial_time = time_sweeps(parallel=False)
     results = []
