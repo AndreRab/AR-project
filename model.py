@@ -51,7 +51,6 @@ parallel_half_sweep = njit(_half_sweep, parallel=True)
 
 @njit
 def observables(angles):
-    """Zwróć moduł magnetyzacji oraz energię, oba w przeliczeniu na spin."""
     size = angles.shape[0]
     mx = my = energy = 0.0
     for row in range(size):
@@ -59,7 +58,6 @@ def observables(angles):
             angle = angles[row, col]
             mx += cos(angle)
             my += sin(angle)
-            # Prawe i dolne wiązanie z każdego węzła liczymy po jednym razie.
             energy -= cos(angle - angles[row, (col + 1) % size])
             energy -= cos(angle - angles[(row + 1) % size, col])
     count = size * size
@@ -78,10 +76,8 @@ class Simulation:
         self.half_sweep = parallel_half_sweep if parallel else serial_half_sweep
 
     def sweep(self):
-        """Wykonaj po jednej próbie aktualizacji każdego spinu."""
         self.rng.random(out=self.proposal)
         self.rng.random(out=self.uniform)
-        # Każdy kolor czyta inną połowę liczb losowych z tych samych buforów.
         for color in (0, 1):
             self.half_sweep(
                 self.angles, self.proposal, self.uniform, self.beta, self.max_rotation, color
@@ -108,9 +104,6 @@ def measure(
     size, temperature, *, burn_in, samples, stride, chains, seed, max_rotation,
     parallel, ordered,
 ):
-    if burn_in < 0 or samples < 1 or stride < 1 or chains < 2:
-        raise ValueError("Wymagane: burn-in ≥ 0, samples ≥ 1, stride ≥ 1, chains ≥ 2.")
-
     magnetization_means = []
     energy_means = []
     for chain_index, chain_seed in enumerate(np.random.SeedSequence(seed).spawn(chains)):
