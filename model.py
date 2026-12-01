@@ -71,19 +71,8 @@ def observables(angles):
     return hypot(mx, my) / count, energy / count
 
 
-def check_size(size):
-    if size < 4 or size % 2:
-        raise ValueError("Rozmiar L musi być parzysty i wynosić co najmniej 4.")
-
-
-def check_threads(count):
-    if not 1 <= count <= config.NUMBA_NUM_THREADS:
-        raise ValueError(f"Liczba wątków musi należeć do przedziału [1, {config.NUMBA_NUM_THREADS}].")
-
-
 class Simulation:
     def __init__(self, size, temperature, max_rotation, rng, *, parallel, ordered=False):
-        check_size(size)
         if not np.isfinite(temperature) or temperature <= 0:
             raise ValueError("Temperatura musi być dodatnia i skończona.")
         if not 0 < max_rotation <= pi:
@@ -193,15 +182,7 @@ def plot_spin_configurations(snapshots, output_path):
 
 
 def main():
-    check_size(SIZE)
-    check_threads(THREADS)
-    if not TEMPERATURES:
-        raise ValueError("Podaj co najmniej jedną temperaturę.")
-    if STRIDE < 1 or not 0 <= BURN_IN < TOTAL_SWEEPS:
-        raise ValueError("Wymagane: STRIDE ≥ 1 oraz 0 ≤ BURN_IN < TOTAL_SWEEPS.")
-    samples, remainder = divmod(TOTAL_SWEEPS - BURN_IN, STRIDE)
-    if remainder:
-        raise ValueError("Liczba przebiegów po rozgrzewce musi być podzielna przez STRIDE.")
+    samples = (TOTAL_SWEEPS - BURN_IN) // STRIDE
     set_num_threads(THREADS)
 
     rows = []
