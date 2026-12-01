@@ -1,5 +1,3 @@
-"""Symulacja modelu XY metodą Metropolisa na periodycznej siatce kwadratowej."""
-
 import csv
 from dataclasses import dataclass
 from math import cos, exp, hypot, pi, sin, sqrt
@@ -36,7 +34,6 @@ def _half_sweep(angles, proposal, uniform, beta, max_rotation, color):
             right = (col + 1) % size
             old = angles[row, col]
             new = old + max_rotation * (2 * proposal[row, col] - 1)
-            # Każde z czterech wiązań ma energię -cos(różnica kątów).
             neighbors = (
                 angles[above, col], angles[below, col],
                 angles[row, left], angles[row, right],
@@ -48,8 +45,6 @@ def _half_sweep(angles, proposal, uniform, beta, max_rotation, color):
                 angles[row, col] = new % TAU
 
 
-# Oba warianty wykonują identyczną pracę. Powrót z kernela stanowi
-# barierę między kolorami, także gdy wykonuje go wiele wątków.
 serial_half_sweep = njit(_half_sweep)
 parallel_half_sweep = njit(_half_sweep, parallel=True)
 
@@ -73,13 +68,7 @@ def observables(angles):
 
 class Simulation:
     def __init__(self, size, temperature, max_rotation, rng, *, parallel, ordered=False):
-        if not np.isfinite(temperature) or temperature <= 0:
-            raise ValueError("Temperatura musi być dodatnia i skończona.")
-        if not 0 < max_rotation <= pi:
-            raise ValueError("Maksymalny obrót musi należeć do przedziału (0, π].")
         self.beta = 1.0 / temperature
-        if not np.isfinite(self.beta):
-            raise ValueError("Temperatura jest zbyt mała dla arytmetyki float64.")
         self.max_rotation = max_rotation
         self.rng = rng
         shape = (size, size)
