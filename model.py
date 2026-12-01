@@ -92,7 +92,6 @@ class Estimate:
 
 
 def summarize(chain_means):
-    """Oblicz błąd standardowy z niezależnych średnich łańcuchów."""
     return Estimate(
         float(np.mean(chain_means)),
         float(np.std(chain_means, ddof=1) / sqrt(len(chain_means))),
